@@ -157,6 +157,23 @@ class Page(BaseHTTPRequestHandler):
         else:
             self.refuser(404, "Cette page n'existe pas.")
 
+    def do_HEAD(self):
+        # Les outils de surveillance (UptimeRobot…) vérifient souvent un site par une
+        # requête HEAD : mêmes en-têtes qu'un GET, sans le contenu. Sans elle, ils
+        # reçoivent 501 et croient le site en panne.
+        if self.etranger():
+            code, corps, nature = 403, b"", "application/json"
+        elif self.path in FICHIERS:
+            nom, nature = FICHIERS[self.path]
+            code, corps = 200, (DOSSIER / nom).read_text(encoding="utf-8").encode("utf-8")
+        else:
+            code, corps, nature = 404, b"", "application/json"
+        self.send_response(code)
+        self.send_header("Content-Type", f"{nature}; charset=utf-8")
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
     def do_POST(self):
         # Une autre page ouverte dans le navigateur ne doit pas pouvoir faire
         # travailler l'agent : la demande vient de notre page, en JSON, ou elle est refusée.
